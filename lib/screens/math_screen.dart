@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:confetti/confetti.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import '../services/gemini_service.dart';
 import 'reward_screen.dart';
 
@@ -23,31 +24,11 @@ class _MathScreenState extends State<MathScreen> {
   List<Map<String, dynamic>> _questions = [];
 
   final List<Map<String, dynamic>> _fallbackQuestions = [
-    {
-      'question': 'What is 25 + 37?',
-      'options': ['52', '62', '72', '61'],
-      'answer': '62',
-    },
-    {
-      'question': 'What is 9 × 8?',
-      'options': ['72', '64', '81', '63'],
-      'answer': '72',
-    },
-    {
-      'question': 'What is 144 ÷ 12?',
-      'options': ['11', '12', '13', '14'],
-      'answer': '12',
-    },
-    {
-      'question': 'What is the value of 3² + 4²?',
-      'options': ['7', '12', '25', '49'],
-      'answer': '25',
-    },
-    {
-      'question': 'If a rectangle has length 8 cm and width 5 cm, what is its area?',
-      'options': ['13 cm²', '26 cm²', '40 cm²', '45 cm²'],
-      'answer': '40 cm²',
-    },
+    {'question': 'What is 25 + 37?', 'options': ['52', '62', '72', '61'], 'answer': '62'},
+    {'question': 'What is 9 × 8?', 'options': ['72', '64', '81', '63'], 'answer': '72'},
+    {'question': 'What is 144 ÷ 12?', 'options': ['11', '12', '13', '14'], 'answer': '12'},
+    {'question': 'What is the value of 3² + 4²?', 'options': ['7', '12', '25', '49'], 'answer': '25'},
+    {'question': 'If a rectangle has length 8 cm and width 5 cm, what is its area?', 'options': ['13 cm²', '26 cm²', '40 cm²', '45 cm²'], 'answer': '40 cm²'},
   ];
 
   @override
@@ -60,20 +41,15 @@ class _MathScreenState extends State<MathScreen> {
   Future<void> _loadQuestions() async {
     try {
       final generated = await GeminiService.generateMathQuestions(widget.standard);
+      if (!mounted) return;
       if (generated.isNotEmpty) {
-        setState(() {
-          _questions = generated;
-          _isLoading = false;
-        });
+        setState(() { _questions = generated; _isLoading = false; });
       } else {
         throw Exception('Empty response');
       }
     } catch (e) {
-      setState(() {
-        _questions = _fallbackQuestions;
-        _isLoading = false;
-        _errorMessage = e.toString();
-      });
+      if (!mounted) return;
+      setState(() { _questions = _fallbackQuestions; _isLoading = false; _errorMessage = e.toString(); });
     }
   }
 
@@ -85,7 +61,6 @@ class _MathScreenState extends State<MathScreen> {
 
   void _submitAnswer(String answer) {
     if (_isAnswered) return;
-
     setState(() {
       _selectedAnswer = answer;
       _isAnswered = true;
@@ -94,20 +69,12 @@ class _MathScreenState extends State<MathScreen> {
         _confettiController.play();
       }
     });
-
     Future.delayed(const Duration(seconds: 2), () {
       if (!mounted) return;
       if (_currentQuestionIndex < _questions.length - 1) {
-        setState(() {
-          _currentQuestionIndex++;
-          _isAnswered = false;
-          _selectedAnswer = null;
-        });
+        setState(() { _currentQuestionIndex++; _isAnswered = false; _selectedAnswer = null; });
       } else {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => RewardScreen(points: _score)),
-        );
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => RewardScreen(points: _score)));
       }
     });
   }
@@ -122,128 +89,76 @@ class _MathScreenState extends State<MathScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
       ),
-      body: _isLoading
+      body: (_isLoading || _questions.isEmpty)
           ? const Center(child: CircularProgressIndicator())
-          : Stack(
+          : _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
+    final q = _questions[_currentQuestionIndex];
+    return Stack(
+      children: [
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Q ${_currentQuestionIndex + 1}/${_questions.length}',
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: Colors.amber,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text('⭐ $_score pts', style: const TextStyle(fontWeight: FontWeight.bold)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        Container(
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.grey.withValues(alpha: 0.1),
-                                blurRadius: 10,
-                                offset: const Offset(0, 5),
-                              )
-                            ],
-                          ),
-                          child: Text(
-                            _questions[_currentQuestionIndex]['question'],
-                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                        const SizedBox(height: 30),
-                        ...List.generate(
-                          (_questions[_currentQuestionIndex]['options'] as List).length,
-                          (index) {
-                            final option = _questions[_currentQuestionIndex]['options'][index];
-                            final isCorrect = option == _questions[_currentQuestionIndex]['answer'];
-                            final isSelected = option == _selectedAnswer;
-
-                            Color bgColor() {
-                              if (!_isAnswered) return Colors.white;
-                              if (isCorrect) return Colors.green;
-                              if (isSelected && !isCorrect) return Colors.red;
-                              return Colors.white;
-                            }
-
-                            Color fgColor() {
-                              if (!_isAnswered) return Colors.black87;
-                              if (isCorrect || (isSelected && !isCorrect)) return Colors.white;
-                              return Colors.black87;
-                            }
-
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 14),
-                              child: InkWell(
-                                onTap: () => _submitAnswer(option),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
-                                  decoration: BoxDecoration(
-                                    color: bgColor(),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: Colors.grey.shade300),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          option,
-                                          style: TextStyle(fontSize: 17, color: fgColor(), fontWeight: FontWeight.w600),
-                                        ),
-                                      ),
-                                      if (_isAnswered && isCorrect)
-                                        const Icon(Icons.check_circle, color: Colors.white),
-                                      if (_isAnswered && isSelected && !isCorrect)
-                                        const Icon(Icons.cancel, color: Colors.white),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        if (_errorMessage != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 16),
-                            child: Text(
-                              'Using offline questions',
-                              style: TextStyle(color: Colors.grey[500], fontSize: 12),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                      ],
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Q ${_currentQuestionIndex + 1}/${_questions.length}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey)),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(color: Colors.amber, borderRadius: BorderRadius.circular(20)),
+                      child: Text('⭐ $_score pts', style: const TextStyle(fontWeight: FontWeight.bold)),
                     ),
-                  ),
+                  ],
                 ),
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: ConfettiWidget(
-                    confettiController: _confettiController,
-                    blastDirectionality: BlastDirectionality.explosive,
-                    shouldLoop: false,
-                    colors: const [Colors.green, Colors.blue, Colors.pink, Colors.orange, Colors.purple],
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Colors.white, borderRadius: BorderRadius.circular(20),
+                    boxShadow: [BoxShadow(color: Colors.grey.withValues(alpha: 0.1), blurRadius: 10, offset: const Offset(0, 5))],
                   ),
-                ),
+                  child: Text(q['question'], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                ).animate(key: ValueKey(_currentQuestionIndex)).fadeIn().slideY(begin: -0.1),
+                const SizedBox(height: 30),
+                ...List.generate((q['options'] as List).length, (index) {
+                  final option = q['options'][index].toString();
+                  final isCorrect = option == q['answer'];
+                  final isSelected = option == _selectedAnswer;
+                  Color bg() { if (!_isAnswered) return Colors.white; if (isCorrect) return Colors.green; if (isSelected && !isCorrect) return Colors.red; return Colors.white; }
+                  Color fg() { if (!_isAnswered) return Colors.black87; if (isCorrect || (isSelected && !isCorrect)) return Colors.white; return Colors.black87; }
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: InkWell(
+                      onTap: () => _submitAnswer(option),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                        decoration: BoxDecoration(color: bg(), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.grey.shade300)),
+                        child: Row(children: [
+                          Expanded(child: Text(option, style: TextStyle(fontSize: 17, color: fg(), fontWeight: FontWeight.w600))),
+                          if (_isAnswered && isCorrect) const Icon(Icons.check_circle, color: Colors.white),
+                          if (_isAnswered && isSelected && !isCorrect) const Icon(Icons.cancel, color: Colors.white),
+                        ]),
+                      ),
+                    ),
+                  ).animate(key: ValueKey('${_currentQuestionIndex}_$index')).fadeIn(delay: Duration(milliseconds: 100 * index));
+                }),
+                if (_errorMessage != null)
+                  Padding(padding: const EdgeInsets.only(top: 16), child: Text('Using offline questions', style: TextStyle(color: Colors.grey[500], fontSize: 12), textAlign: TextAlign.center)),
               ],
             ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.topCenter,
+          child: ConfettiWidget(confettiController: _confettiController, blastDirectionality: BlastDirectionality.explosive, shouldLoop: false, colors: const [Colors.green, Colors.blue, Colors.pink, Colors.orange, Colors.purple]),
+        ),
+      ],
     );
   }
 }

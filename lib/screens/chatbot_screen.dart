@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import '../services/gemini_service.dart';
 
 class ChatBotScreen extends StatefulWidget {
@@ -12,7 +13,8 @@ class ChatBotScreen extends StatefulWidget {
 class _ChatBotScreenState extends State<ChatBotScreen> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  final List<Map<String, String>> _messages = []; // {role: user/bot, text: ...}
+  final FocusNode _focusNode = FocusNode();
+  final List<Map<String, String>> _messages = [];
   bool _isTyping = false;
 
   @override
@@ -20,7 +22,7 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
     super.initState();
     _messages.add({
       'role': 'bot',
-      'text': 'Hi there! 👋 I\'m your ThinkTank buddy for Class ${widget.standard}. Ask me anything — homework doubts, facts, or just something you\'re curious about!',
+      'text': 'Namaste! 🙏 I\'m your ThinkTank buddy for Class ${widget.standard}. Ask me anything — homework doubts, facts, or just something you\'re curious about!',
     });
   }
 
@@ -28,6 +30,7 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
   void dispose() {
     _controller.dispose();
     _scrollController.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -45,7 +48,7 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
 
   Future<void> _sendMessage() async {
     final question = _controller.text.trim();
-    if (question.isEmpty) return;
+    if (question.isEmpty || _isTyping) return;
 
     setState(() {
       _messages.add({'role': 'user', 'text': question});
@@ -56,13 +59,18 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
 
     try {
       final answer = await GeminiService.askDoubt(question, widget.standard);
+      if (!mounted) return;
       setState(() {
         _messages.add({'role': 'bot', 'text': answer});
         _isTyping = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _messages.add({'role': 'bot', 'text': 'Oops! Something went wrong. Please try again. 😔'});
+        _messages.add({
+          'role': 'bot',
+          'text': 'Oops! I couldn\'t process that. Please check your internet connection and try again. 😔',
+        });
         _isTyping = false;
       });
     }
@@ -72,11 +80,11 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFE6E6FA), // Soft Lavender
       appBar: AppBar(
         title: Text('Ask a Doubt – Class ${widget.standard}'),
-        backgroundColor: const Color(0xFF6C63FF),
-        foregroundColor: Colors.white,
+        backgroundColor: const Color(0xFFE6E6FA), // Soft Lavender
+        foregroundColor: const Color(0xFF4A4A68), // Dark Slate
         elevation: 0,
       ),
       body: Column(
@@ -93,7 +101,7 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
                 }
                 final msg = _messages[index];
                 final isUser = msg['role'] == 'user';
-                return _buildBubble(msg['text']!, isUser);
+                return _buildBubble(msg['text']!, isUser, index);
               },
             ),
           ),
@@ -117,12 +125,13 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
                   Expanded(
                     child: TextField(
                       controller: _controller,
+                      focusNode: _focusNode,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _sendMessage(),
                       decoration: InputDecoration(
                         hintText: 'Type your doubt here...',
                         filled: true,
-                        fillColor: const Color(0xFFF0F4F8),
+                        fillColor: const Color(0xFFB2EBF2).withValues(alpha: 0.3), // Mint Green
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(25),
@@ -133,14 +142,14 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
                   ),
                   const SizedBox(width: 8),
                   Material(
-                    color: const Color(0xFF6C63FF),
+                    color: _isTyping ? Colors.grey : const Color(0xFFFFD1DC), // Blush Pink
                     shape: const CircleBorder(),
                     child: InkWell(
                       customBorder: const CircleBorder(),
-                      onTap: _sendMessage,
+                      onTap: _isTyping ? null : _sendMessage,
                       child: const Padding(
                         padding: EdgeInsets.all(12),
-                        child: Icon(Icons.send_rounded, color: Colors.white, size: 24),
+                        child: Icon(Icons.send_rounded, color: Color(0xFF4A4A68), size: 24),
                       ),
                     ),
                   ),
@@ -153,7 +162,7 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
     );
   }
 
-  Widget _buildBubble(String text, bool isUser) {
+  Widget _buildBubble(String text, bool isUser, int index) {
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -161,7 +170,7 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: isUser ? const Color(0xFF6C63FF) : Colors.white,
+          color: isUser ? const Color(0xFFFFD1DC) : Colors.white, // Blush Pink for User, White for Bot
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(18),
             topRight: const Radius.circular(18),
@@ -176,16 +185,16 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
             ),
           ],
         ),
-        child: Text(
+        child: SelectableText(
           text,
           style: TextStyle(
-            color: isUser ? Colors.white : Colors.black87,
+            color: isUser ? const Color(0xFF4A4A68) : Colors.black87,
             fontSize: 15,
             height: 1.4,
           ),
         ),
       ),
-    );
+    ).animate().fadeIn(duration: 300.ms).slideX(begin: isUser ? 0.1 : -0.1);
   }
 
   Widget _buildTypingIndicator() {
@@ -198,27 +207,61 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
         ),
-        child: Row(
+        child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildDot(0),
-            const SizedBox(width: 4),
-            _buildDot(1),
-            const SizedBox(width: 4),
-            _buildDot(2),
+            _AnimatedDot(delay: 0),
+            SizedBox(width: 4),
+            _AnimatedDot(delay: 200),
+            SizedBox(width: 4),
+            _AnimatedDot(delay: 400),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildDot(int index) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0.3, end: 1.0),
-      duration: Duration(milliseconds: 400 + (index * 200)),
-      builder: (context, value, child) {
+class _AnimatedDot extends StatefulWidget {
+  final int delay;
+  const _AnimatedDot({required this.delay});
+
+  @override
+  State<_AnimatedDot> createState() => _AnimatedDotState();
+}
+
+class _AnimatedDotState extends State<_AnimatedDot> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 600),
+      vsync: this,
+    );
+    _animation = Tween<double>(begin: 0.3, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+    Future.delayed(Duration(milliseconds: widget.delay), () {
+      if (mounted) _controller.repeat(reverse: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _animation,
+      builder: (context, child) {
         return Opacity(
-          opacity: value,
+          opacity: _animation.value,
           child: Container(
             width: 8,
             height: 8,

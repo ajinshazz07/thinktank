@@ -55,7 +55,7 @@ Student's question: $question
     final model = _getModel();
 
     final prompt = '''
-Generate exactly 5 multiple-choice questions about "$topic" suitable for an Indian student
+Generate exactly 10 multiple-choice questions about "$topic" suitable for an Indian student
 in Standard $standard (CBSE/ICSE level). Use Indian context wherever possible.
 Return the output as a raw JSON array of objects.
 Do not use markdown formatting like ```json. Just return the JSON array.
@@ -83,7 +83,7 @@ Each object must have:
     final model = _getModel();
 
     final prompt = '''
-Generate a 4-step interactive story lesson about "$topic" for an Indian student in
+Generate a 5-step interactive story lesson about "$topic" for an Indian student in
 Standard $standard (CBSE/ICSE level). Use Indian context and examples.
 Return the output as a raw JSON array of objects.
 Do not use markdown formatting like ```json. Just return the JSON array.
@@ -117,7 +117,7 @@ Each object must have:
     final model = _getModel();
 
     final prompt = '''
-Generate exactly 5 General Knowledge multiple-choice questions suitable for an Indian
+Generate exactly 10 General Knowledge multiple-choice questions suitable for an Indian
 student in Standard $standard (CBSE/ICSE). Cover topics like Indian history, geography,
 national symbols, famous Indian personalities, festivals, states & capitals, science facts.
 Return the output as a raw JSON array of objects.
@@ -146,7 +146,7 @@ Each object must have:
     final model = _getModel();
 
     final prompt = '''
-Generate exactly 5 Mathematics multiple-choice questions suitable for an Indian student
+Generate exactly 10 Mathematics multiple-choice questions suitable for an Indian student
 in Standard $standard (CBSE/ICSE). Topics should match the grade level:
 - Std 1-3: basic addition, subtraction, shapes, counting
 - Std 4-5: multiplication, division, fractions, simple word problems
